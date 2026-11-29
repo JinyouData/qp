@@ -62,11 +62,8 @@ function LibCard({ product }: { product: Product }) {
           <p className="mt-0.5 text-xs leading-relaxed text-muted-foreground">{product.positioning}</p>
         </div>
       </div>
-      {/* 知识库全部免费（板块头已注明），卡片内不再重复价签；
-          底部只留一个轻量文字链，去虚线分割线，留白更从容。 */}
-      <div className="mt-auto pt-4">
-        <ProductCta product={product} variant="link" label="免费领取" />
-      </div>
+      {/* 知识库全部免费（板块头已注明），卡片内不放价签与按钮，
+          只保留标题 + 定位说明，保持纯粹的智库陈列感。 */}
     </article>
   );
 }
