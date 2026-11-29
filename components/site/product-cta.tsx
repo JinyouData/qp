@@ -29,10 +29,30 @@ export function ProductCta({
   size?: "sm" | "default" | "lg";
   /** 覆盖按钮文案（默认全站统一 CTA） */
   label?: string;
-  /** 主行动色 orange（默认）/ 次级样式 outline；服务目录按板块区分主次 */
-  variant?: "orange" | "outline";
+  /** 主行动色 orange（默认）/ 次级样式 outline / 轻量文字链 link（知识库卡片专用） */
+  variant?: "orange" | "outline" | "link";
 }) {
   const [open, setOpen] = useState(false);
+
+  if (variant === "link") {
+    return (
+      <>
+        <button
+          type="button"
+          onClick={() => setOpen(true)}
+          className="inline-flex items-center gap-1 text-sm font-semibold text-brand-green underline-offset-4 transition-colors hover:text-brand-green/70 hover:underline"
+        >
+          {label ?? "免费领取"} <ArrowRight className="h-3.5 w-3.5" />
+        </button>
+        <WecomDialog
+          open={open}
+          onOpenChange={setOpen}
+          from={`product:${product.slug}`}
+          subject={product.name}
+        />
+      </>
+    );
+  }
 
   return (
     <>

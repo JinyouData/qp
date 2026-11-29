@@ -45,7 +45,7 @@ const DATA_POINTS = [
   { icon: Store, title: "万家供货商评级", desc: "按交付、退货、报价稳定性给供货商打分，选货不再靠听说" },
 ];
 
-function LibCard({ product, accent }: { product: Product; accent: string }) {
+function LibCard({ product }: { product: Product }) {
   return (
     <article className="flex flex-col gap-2.5 rounded-xl border bg-card p-5">
       <div className="flex items-start gap-3">
@@ -62,9 +62,10 @@ function LibCard({ product, accent }: { product: Product; accent: string }) {
           <p className="mt-0.5 text-xs leading-relaxed text-muted-foreground">{product.positioning}</p>
         </div>
       </div>
-      <div className="mt-auto flex flex-wrap items-center justify-between gap-3 border-t border-dashed pt-3">
-        <span className={`text-sm font-bold ${accent}`}>{product.price}</span>
-        <ProductCta product={product} />
+      {/* 知识库全部免费（板块头已注明），卡片内不再重复价签；
+          底部只留一个轻量文字链，去虚线分割线，留白更从容。 */}
+      <div className="mt-auto pt-4">
+        <ProductCta product={product} variant="link" label="免费领取" />
       </div>
     </article>
   );
@@ -271,7 +272,7 @@ function CollapsibleLibrary({
                 </>
               ) : (
                 items.map((p) => (
-                  <LibCard key={p.id} product={p} accent={theme.accent} />
+                  <LibCard key={p.id} product={p} />
                 ))
               )}
             </div>
