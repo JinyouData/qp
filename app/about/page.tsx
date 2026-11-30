@@ -8,6 +8,7 @@ import { ArrowRight, Ban, Compass } from "lucide-react";
 import { PageHero } from "@/components/site/page-hero";
 import { SectionHeading } from "@/components/site/section-heading";
 import { DataTerminal } from "@/components/site/data-terminal";
+import { WhyChooseUs } from "@/components/site/why-choose-us";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 
@@ -162,6 +163,9 @@ export default function AboutPage() {
           </div>
         </div>
       </section>
+
+      {/* 核心壁垒：为什么选择金游智库 */}
+      <WhyChooseUs />
 
       <section className="pb-16 text-center">
         <Button asChild variant="outline">
