@@ -7,6 +7,8 @@
    仍由 lib/oe-catalog.ts 负责，两者职责完全隔离。
    ============================================================ */
 
+import { buildOeSummary, type OePriceRange } from "./oe-narrative";
+
 export interface OeFitment {
   brand: string;
   model: string;
@@ -33,8 +35,9 @@ interface OeRow {
   part_name: string;
   category?: string;
   fitment_list: string[];
-  price_range: { min: number; max: number; avg: number; currency?: string };
+  price_range: OePriceRange;
   margin_band: string;
+  sample_count?: number | null;
 }
 
 const SUPABASE_URL = (process.env.NEXT_PUBLIC_SUPABASE_URL ?? "").replace(/\/$/, "");
@@ -73,15 +76,19 @@ function mapRowToEntry(x: OeRow): OeEntry {
   const price = x.price_range ?? { min: 0, max: 0, avg: 0, currency: "CNY" };
   const fitments = asStringArray(x.fitment_list).map(splitFitment);
   const specificCount = asStringArray(x.fitment_list).filter((f) => !f.includes("全系")).length;
-  const span = Math.round((price.max - price.min) * 100) / 100;
-  const avg = Math.round(price.avg * 100) / 100;
+  const avg = Math.round((price.avg ?? 0) * 100) / 100;
   const partName = asString(x.part_name, "汽配零件");
   const margin = asString(x.margin_band, "按全成本模型测算");
 
   const aiSummary = [
-    `${x.oe_code} 归属「${partName}」品类，底层库观测到的黄金毛利带为 ${margin}；` +
-      `价格区间 ¥${price.min}–¥${price.max}（均价 ¥${avg}，跨度 ¥${span}），` +
-      `说明该 OE 号在不同渠道间存在可观的价差空间。`,
+    buildOeSummary({
+      oeCode: x.oe_code,
+      partName,
+      margin,
+      source: "底层库",
+      price,
+      sampleCount: x.sample_count,
+    }),
     `当前索引记录 ${specificCount} 个具体适配车型${fitments.length > specificCount ? `（另含 ${fitments.length - specificCount} 条全系泛化匹配）` : ""}，` +
       `覆盖 ${new Set(fitments.map((f) => f.brand).filter((b) => b !== "待核")).size} 个品牌方向。` +
       `上架前仍需按 OE 唯一性 → 年款一致性 → 渠道口径一致性三层校验，` +

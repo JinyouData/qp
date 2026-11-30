@@ -3,9 +3,9 @@ import path from "node:path";
 import type { MetadataRoute } from "next";
 
 import { SITE_URL } from "@/lib/seo";
-import { getAllInsights, getInsightTotalPages } from "@/lib/insights";
-import { getAllOeCodes, getOeTotalPages } from "@/lib/oe-catalog";
-import { getAllCaseStudySlugs, getCaseTotalPages } from "@/lib/case-studies";
+import { getAllInsights } from "@/lib/insights";
+import { getAllOeCodes } from "@/lib/oe-catalog";
+import { getAllCaseStudies, getAllCaseStudySlugs } from "@/lib/case-studies";
 import { FALLBACK_PRODUCTS } from "@/lib/data";
 
 /**
@@ -24,19 +24,11 @@ const DYNAMIC_SOURCES: Record<string, () => string[]> = {
   "/products/[slug]": () => FALLBACK_PRODUCTS.map((p) => p.slug),
   "/insights/[slug]": () => getAllInsights().map((i) => i.slug),
   "/cases/[slug]": () => getAllCaseStudySlugs(),
-  // 案例库分页：第 1 页由 /cases 承担，这里展开 2..total，供爬虫逐页发现
-  "/cases/page/[page]": () =>
-    Array.from({ length: Math.max(0, getCaseTotalPages() - 1) }, (_, i) => String(i + 2)),
-  // 深度观察分页：第 1 页由 /cases 的 Tab 承担，这里展开 2..total
-  "/insights/page/[page]": () =>
-    Array.from({ length: Math.max(0, getInsightTotalPages() - 1) }, (_, i) => String(i + 2)),
   // OE 号词条：真实精选 JSON + MDX 人工词条生成独立可索引页面
   "/oe/[oe_code]": () => getAllOeCodes(),
-  // OE 号词条库 Tab 分页：已并入 /cases 顶部第三个 Tab，第 1 页由 /cases 承担，
-  // 这里展开 2..total；旧 /oe/page/N 由 middleware 301 到此，不再单独登记
-  "/cases/oe/page/[page]": () =>
-    Array.from({ length: Math.max(0, getOeTotalPages() - 1) }, (_, i) => String(i + 2)),
-  // 注：page/1 的 canonical 指回主列表页，故不在 sitemap 重复登记
+  // 注意：所有 /page/N 分页链接已从 sitemap 剔除（SEO 诊断 P1）。
+  // 列表首页 /cases、/insights 本身已收录，分页只是 URL 结构重复、无独立内容价值，
+  // 且易造成 lastmod 失真与抓取预算浪费。具体过滤见 allIndexableRoutes。
 };
 
 interface DiscoveredRoute {
@@ -95,6 +87,9 @@ function allIndexableRoutes(): string[] {
 
   for (const { route, noindex } of discoverRoutes()) {
     if (noindex || REDIRECTED_TO_CASES.has(route)) continue;
+    // P1：无条件剔除任何分页路由（/cases/page/N、/insights/page/N、
+    // /cases/oe/page/N），只保留详情页与核心主干页。
+    if (route.includes("/page/") || route.endsWith("/page")) continue;
     if (oeTooMany && route === "/oe/[oe_code]") continue;
     if (!DYNAMIC_SEGMENT.test(route)) {
       urls.add(route);
@@ -126,19 +121,96 @@ function priorityOf(route: string): number {
 }
 
 function changeFrequencyOf(route: string): MetadataRoute.Sitemap[number]["changeFrequency"] {
-  if (route === "/" || route === "/insights" || route.startsWith("/cases")) return "weekly";
+  if (route === "/" || route === "/cases") return "weekly";
   if (route === "/privacy" || route === "/terms") return "yearly";
   return "monthly";
 }
 
-export default function sitemap(): MetadataRoute.Sitemap {
-  // 每次构建刷新为当前时间；推代码上线即等于更新 lastmod
-  const now = new Date();
+/**
+ * lastmod 真实化（SEO 诊断 P1）：不再全站统一用构建时间。
+ * - OE 详情页：用 oe-index.json 的 meta.built_at（该批次数据引入时间）
+ * - 深度观察 / 案例详情：用 MDX frontmatter 的 date（真实内容更新时间）
+ * - 其它主干页：用对应 page.tsx 源文件的最后修改时间
+ * 任一来源缺失时回退到源文件 mtime，最差回退到 epoch，绝不伪造「今天」。
+ */
+function oeBatchDate(): Date | null {
+  try {
+    const file = path.join(process.cwd(), "public", "data", "oe-index.json");
+    const parsed = JSON.parse(fs.readFileSync(file, "utf8")) as { meta?: { built_at?: string } };
+    const built = parsed.meta?.built_at;
+    if (!built) return null;
+    // built_at 形如 "2026-11-24 16:58:14"（本地时间），补时区后解析
+    const d = new Date(built.replace(" ", "T") + "+08:00");
+    return Number.isNaN(d.getTime()) ? null : d;
+  } catch {
+    return null;
+  }
+}
 
-  return allIndexableRoutes().map((route) => ({
-    url: `${SITE_URL}${route}`,
-    lastModified: now,
-    changeFrequency: changeFrequencyOf(route),
-    priority: priorityOf(route),
-  }));
+function sourcePageDate(route: string): Date | null {
+  // 动态详情页 /insights/[slug] 与 /cases/[slug] 的源文件是各自的 [slug]/page.tsx，
+  // 取目录 mtime 无意义；优先用内容层 frontmatter 的 date。
+  const slug = route.split("/").filter(Boolean).pop() ?? "";
+  if (route.startsWith("/insights/")) {
+    const item = getAllInsights().find((i) => i.slug === slug);
+    if (item?.date) {
+      const d = new Date(item.date);
+      if (!Number.isNaN(d.getTime())) return d;
+    }
+  }
+  if (route.startsWith("/cases/") && !route.includes("/oe/")) {
+    const item = getAllCaseStudies().find((c) => c.slug === slug);
+    if (item?.date) {
+      const d = new Date(item.date);
+      if (!Number.isNaN(d.getTime())) return d;
+    }
+  }
+  return null;
+}
+
+function fileMtime(route: string): Date | null {
+  // 把 /products/[slug] 这类展开后的 URL 还原到源文件目录：[slug] 段用通配符匹配。
+  const parts = route.split("/").filter(Boolean);
+  let dir = APP_DIR;
+  for (const part of parts) {
+    if (!fs.existsSync(dir)) return null;
+    const candidate = path.join(dir, part);
+    if (fs.existsSync(candidate) && fs.statSync(candidate).isDirectory()) {
+      dir = candidate;
+      continue;
+    }
+    // 动态段：找唯一一个 [xxx] 目录
+    const dynamic = fs
+      .readdirSync(dir, { withFileTypes: true })
+      .filter((e) => e.isDirectory() && e.name.startsWith("[") && e.name.endsWith("]"));
+    if (dynamic.length === 1) {
+      dir = path.join(dir, dynamic[0].name);
+    } else {
+      return null;
+    }
+  }
+  const page = ["page.tsx", "page.ts", "page.jsx", "page.js", "page.mdx"]
+    .map((f) => path.join(dir, f))
+    .find((f) => fs.existsSync(f));
+  if (!page) return null;
+  return fs.statSync(page).mtime;
+}
+
+export default function sitemap(): MetadataRoute.Sitemap {
+  const oeDate = oeBatchDate();
+
+  return allIndexableRoutes().map((route) => {
+    let lastModified: Date | null = null;
+    if (route.startsWith("/oe/")) {
+      lastModified = oeDate;
+    } else {
+      lastModified = sourcePageDate(route) ?? fileMtime(route);
+    }
+    return {
+      url: `${SITE_URL}${route}`,
+      lastModified: lastModified ?? new Date(0),
+      changeFrequency: changeFrequencyOf(route),
+      priority: priorityOf(route),
+    };
+  });
 }

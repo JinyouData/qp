@@ -8,7 +8,7 @@
 """
 
 import json
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -39,7 +39,21 @@ def main() -> None:
     for old in OUT_DIR.glob("sitemap-oe-*.xml"):
         old.unlink()
 
-    now = datetime.now(timezone.utc).strftime("%Y-%m-%d")
+    # lastmod 用数据批次引入时间（meta.built_at），而非构建当天，
+    # 避免每次推代码就伪造全站「今日更新」（SEO 诊断 P1）。
+    # built_at 形如 "2026-11-24 16:58:14"，为北京时间（UTC+8）。
+    built_at = data.get("meta", {}).get("built_at")
+    if built_at:
+        try:
+            dt = datetime.strptime(built_at, "%Y-%m-%d %H:%M:%S").replace(
+                tzinfo=timezone(timedelta(hours=8))
+            )
+            lastmod = dt.astimezone(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+        except ValueError:
+            lastmod = datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+    else:
+        lastmod = datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+    print(f"OE 批次 lastmod：{lastmod}")
     for i in range(pages):
         slice_codes = codes[i * PAGE_SIZE : (i + 1) * PAGE_SIZE]
         lines = [
@@ -48,7 +62,7 @@ def main() -> None:
         ]
         lines.extend(
             f"<url><loc>{SITE_URL}/oe/{escape_xml(code)}</loc>"
-            f"<lastmod>{now}</lastmod><priority>0.7</priority></url>"
+            f"<lastmod>{lastmod}</lastmod><priority>0.7</priority></url>"
             for code in slice_codes
         )
         lines.append("</urlset>")

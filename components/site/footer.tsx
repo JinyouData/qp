@@ -162,14 +162,14 @@ export function Footer() {
             © 2026 {BRAND.name}·保留所有权利{" "}
             <Link
               href="/privacy"
-              className="underline-offset-2 transition-colors hover:text-brand-orange-ink hover:underline"
+              className="inline-flex min-h-[24px] items-center underline-offset-2 transition-colors hover:text-brand-orange-ink hover:underline"
             >
               隐私政策
             </Link>
             ·
             <Link
               href="/terms"
-              className="underline-offset-2 transition-colors hover:text-brand-orange-ink hover:underline"
+              className="inline-flex min-h-[24px] items-center underline-offset-2 transition-colors hover:text-brand-orange-ink hover:underline"
             >
               服务条款
             </Link>

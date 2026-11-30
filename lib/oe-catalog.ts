@@ -2,6 +2,8 @@ import fs from "node:fs";
 import path from "node:path";
 import matter from "gray-matter";
 
+import { buildOeSummary, type OePriceRange } from "./oe-narrative";
+
 /* ============================================================
    OE 号词条数据层
 
@@ -100,8 +102,9 @@ interface FeaturedRaw {
   oe_code: string;
   part_name: string;
   fitment_list: string[];
-  price_range: { min: number; max: number; avg: number; currency: string };
+  price_range: OePriceRange;
   margin_band: string;
+  sample_count?: number | null;
 }
 
 /** 把「大众帕萨特」「奥迪A4L」这类中文适配串粗拆成品牌 + 车型 */
@@ -127,15 +130,19 @@ function mapRawToEntry(x: FeaturedRaw): OeEntry {
   const price = x.price_range ?? { min: 0, max: 0, avg: 0, currency: "CNY" };
   const fitments = asStringArray(x.fitment_list).map(splitFitment);
   const specificCount = asStringArray(x.fitment_list).filter((f) => !f.includes("全系")).length;
-  const span = Math.round((price.max - price.min) * 100) / 100;
-  const avg = Math.round(price.avg * 100) / 100;
+  const avg = Math.round((price.avg ?? 0) * 100) / 100;
   const partName = asString(x.part_name, "汽配零件");
   const margin = asString(x.margin_band, "按全成本模型测算");
 
   const aiSummary = [
-    `${x.oe_code} 归属「${partName}」品类，底层库观测到的黄金毛利带为 ${margin}；` +
-      `价格区间 ¥${price.min}–¥${price.max}（均价 ¥${avg}，跨度 ¥${span}），` +
-      `说明该 OE 号在不同渠道间存在可观的价差空间。`,
+    buildOeSummary({
+      oeCode: x.oe_code,
+      partName,
+      margin,
+      source: "底层库",
+      price,
+      sampleCount: x.sample_count,
+    }),
     `当前索引记录 ${specificCount} 个具体适配车型${fitments.length > specificCount ? `（另含 ${fitments.length - specificCount} 条全系泛化匹配）` : ""}，` +
       `覆盖 ${new Set(fitments.map((f) => f.brand).filter((b) => b !== "待核")).size} 个品牌方向。` +
       `上架前仍需按 OE 唯一性 → 年款一致性 → 渠道口径一致性三层校验，` +
@@ -176,7 +183,8 @@ interface BatchItem {
   name?: string;
   fitment_list?: string[];
   margin?: string;
-  price_range?: [number, number] | { min: number; max: number; avg?: number };
+  price_range?: [number, number] | OePriceRange;
+  sample_count?: number | null;
 }
 
 /** 把中控台批次行映射成 OeEntry（字段结构与精选 JSON 不同，单独适配） */
@@ -184,14 +192,14 @@ function mapBatchItemToEntry(x: BatchItem): OeEntry | null {
   const code = asString(x.oe_code);
   if (!code) return null;
 
-  let min = 0;
-  let max = 0;
+  let price: OePriceRange = { min: 0, max: 0 };
   if (Array.isArray(x.price_range)) {
-    [min, max] = x.price_range;
+    price = { min: x.price_range[0] ?? 0, max: x.price_range[1] ?? 0 };
   } else if (x.price_range && typeof x.price_range === "object") {
-    min = x.price_range.min ?? 0;
-    max = x.price_range.max ?? 0;
+    price = x.price_range;
   }
+  const min = price.min ?? 0;
+  const max = price.max ?? 0;
   const avg = Math.round(((min + max) / 2) * 100) / 100;
   const partName = asString(x.name, "汽配零件");
   const margin = asString(x.margin, "按全成本模型测算");
@@ -199,9 +207,14 @@ function mapBatchItemToEntry(x: BatchItem): OeEntry | null {
   const specificCount = asStringArray(x.fitment_list).filter((f) => !f.includes("全系")).length;
 
   const aiSummary = [
-    `${code} 归属「${partName}」品类，中控台批次观测到的黄金毛利带为 ${margin}；` +
-      `建议价格区间 ¥${min}–¥${max}（中值 ¥${avg}），` +
-      `说明该 OE 号在不同渠道间存在可观的价差空间。`,
+    buildOeSummary({
+      oeCode: code,
+      partName,
+      margin,
+      source: "中控台批次",
+      price,
+      sampleCount: x.sample_count,
+    }),
     `当前批次记录 ${specificCount} 个具体适配车型` +
       `（覆盖 ${new Set(fitments.map((f) => f.brand).filter((b) => b !== "待核")).size} 个品牌方向）。` +
       `上架前仍需按 OE 唯一性 → 年款一致性 → 渠道口径一致性三层校验，` +
