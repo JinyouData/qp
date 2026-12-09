@@ -95,6 +95,29 @@ function classify(referrer: string | null, utmSource: string | null): string {
   return "其他";
 }
 
+/* ---------- 爬虫（蜘蛛）识别 ----------
+   线上 page_views 表没有 UA 列，也不拟加列（迁移历史多次漏执行）。
+   复用已存在的 device 列承载蜘蛛标记：命中常见爬虫 UA 时写入 BOT_DEVICE，
+   中控台统计 UV/PV 时据此过滤，访客雷达里单独打 🤖 蜘蛛标签。
+   UA 关键词表真源在本文件（只有服务端能读到 UA）；device 标记值须与
+   中控台 cloud.py:BOT_DEVICE 保持一致。要加爬虫关键词改这里即可。 */
+const BOT_DEVICE = "🤖蜘蛛";
+const BOT_UA_PATTERNS: RegExp[] = [
+  /baiduspider/i, /googlebot/i, /bingbot/i, /yandexbot/i, /yandex\.com\/browser/i,
+  /sogou\s*spider/i, /sohu\s*spider/i, /sosospider/i, /360spider/i, /haosouspider/i,
+  /bytespider/i, /bytedance/i, /duckduckbot/i, /slurp/i, /exabot/i, /facebookexternalhit/i,
+  /twitterbot/i, /linkedinbot/i, /whatsapp/i, /applebot/i, /petalbot/i, /ahrefsbot/i,
+  /semrushbot/i, /mj12bot/i, /dotbot/i, /seznambot/i, /ia_archiver/i, /archive\.org_bot/i,
+  /python-requests/i, /curl\//i, /wget\//i, /scrapy/i, /playwright/i, /puppeteer/i,
+  /headlesschrome/i, /bot\b/i, /spider/i, /crawler/i, /monitor/i, /uptime/i,
+];
+
+/** 服务端从请求头读 UA 判断蜘蛛；前端传来的 device 一律不采信作为依据。 */
+function isBotUA(req: Request): boolean {
+  const ua = req.headers.get("user-agent") ?? "";
+  return BOT_UA_PATTERNS.some((re) => re.test(ua));
+}
+
 /* ---------- 页面浏览写入：按缺失列渐进裁剪 ---------- */
 
 /** PostgREST / supabase-js 报「列不存在」的两种常见文案 */
@@ -193,7 +216,9 @@ export async function POST(req: Request) {
       utm_medium: clean(d.utm_medium, 60),
       utm_campaign: clean(d.utm_campaign, 80),
       visitor_id: clean(d.visitor_id, 64),
-      device: clean(d.device, 20),
+      // 蜘蛛优先：服务端 UA 命中爬虫就打标，覆盖前端自报的 device。
+      // 前端 device 只用于真人「移动端/桌面端」归类。
+      device: isBotUA(req) ? BOT_DEVICE : clean(d.device, 20),
       action_detail: actionDetail,
       source: classify(referrer, utmSource),
       created_at: new Date().toISOString(),
