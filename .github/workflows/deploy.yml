@@ -21,9 +21,9 @@ env:
   # OE 词条 ISR 动态渲染：构建期内联到 Edge Worker，未预渲染页面靠它查 oe_entries 表。
   # 需在仓库 Settings > Secrets and variables > Actions 中配置 SUPABASE_SERVICE_ROLE_KEY。
   SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
-  # 官网首屏 OE 免费试查：Turnstile 站点密钥（公开值，可用 vars）与服务端密钥（Secret）。
+  # 官网首屏 OE 免费试查：Turnstile 站点密钥（公开值，vars 或 Secret 都兼容）与服务端密钥（Secret）。
   # 两者都在构建期内联进 Edge Worker；未配置时组件显示降级提示、API fail-closed，不会裸奔。
-  NEXT_PUBLIC_TURNSTILE_SITE_KEY: ${{ vars.NEXT_PUBLIC_TURNSTILE_SITE_KEY }}
+  NEXT_PUBLIC_TURNSTILE_SITE_KEY: ${{ vars.NEXT_PUBLIC_TURNSTILE_SITE_KEY || secrets.NEXT_PUBLIC_TURNSTILE_SITE_KEY }}
   TURNSTILE_SECRET_KEY: ${{ secrets.TURNSTILE_SECRET_KEY }}
   # IP 频控哈希盐（可选，Secret），不设则用代码内默认值
   OE_LOOKUP_IP_SALT: ${{ secrets.OE_LOOKUP_IP_SALT }}
