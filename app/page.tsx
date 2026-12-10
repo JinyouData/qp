@@ -10,6 +10,7 @@ import { SectionHeading } from "@/components/site/section-heading";
 import { HeroDataBoard } from "@/components/site/hero-data-board";
 import { DataDashboard } from "@/components/site/data-dashboard";
 import { WecomCtaButton } from "@/components/site/wecom-dialog";
+import { OeLookup } from "@/components/site/oe-lookup";
 import { getCases } from "@/lib/data";
 import { slugForLegacyCase } from "@/lib/case-studies";
 
@@ -172,6 +173,9 @@ export default async function HomePage() {
                   </li>
                 ))}
               </ul>
+
+              {/* OE 号免费试查：首屏轻量转化入口（Turnstile + IP 频控 + 脱敏视图，见组件注释） */}
+              <OeLookup />
             </div>
 
             {/* 右侧视觉：纯前端绘制的悬浮数据看板（保持不动） */}

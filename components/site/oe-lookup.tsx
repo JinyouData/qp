@@ -1,0 +1,291 @@
+"use client";
+
+/* eslint-disable @next/next/no-img-element */
+
+import { useCallback, useEffect, useRef, useState } from "react";
+import { ArrowRight, Loader2, LockKeyhole, Search, ShieldCheck } from "lucide-react";
+
+import { Button } from "@/components/ui/button";
+import { WecomDialog } from "@/components/site/wecom-dialog";
+
+/* ============================================================
+   首屏「OE 号免费试查」极简组件
+
+   展示口径（残缺但有用）：
+   - 建议售价 / 预估毛利 / 适配车型「共 N 款」
+   - 车型清单：马赛克遮挡，悬浮提示「完整适配清单请登录中控台查看」
+   - 绝不渲染供应商 / 来源价字段（接口本身也不返回）
+   转化收口：结果下方「前往金游智库解锁完整查询权限」→ 企微名片
+   ============================================================ */
+
+interface LookupData {
+  oeCode: string;
+  partName: string;
+  price: number;
+  margin: string;
+  fitmentCount: number;
+  remaining: number;
+}
+
+const SITE_KEY = process.env.NEXT_PUBLIC_TURNSTILE_SITE_KEY ?? "";
+const TURNSTILE_SCRIPT = "https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit";
+
+declare global {
+  interface Window {
+    turnstile?: {
+      render: (
+        el: HTMLElement,
+        opts: {
+          sitekey: string;
+          callback: (token: string) => void;
+          "error-callback"?: () => void;
+          "expired-callback"?: () => void;
+          theme?: "light" | "dark";
+          size?: "normal" | "compact";
+        }
+      ) => string;
+      reset: (widgetId?: string) => void;
+    };
+  }
+}
+
+export function OeLookup() {
+  const [code, setCode] = useState("");
+  const [token, setToken] = useState("");
+  const [status, setStatus] = useState<"idle" | "loading" | "done" | "error">("idle");
+  const [message, setMessage] = useState("");
+  const [data, setData] = useState<LookupData | null>(null);
+  const [wecomOpen, setWecomOpen] = useState(false);
+  const widgetHost = useRef<HTMLDivElement>(null);
+  const widgetId = useRef<string | undefined>(undefined);
+  const scriptLoaded = useRef(false);
+
+  const captchaReady = Boolean(SITE_KEY);
+
+  // 显式渲染 Turnstile（只加载一次脚本，令牌一次性消费后可 reset）
+  useEffect(() => {
+    if (!captchaReady || !widgetHost.current) return;
+    let cancelled = false;
+
+    const render = () => {
+      if (cancelled || !widgetHost.current || !window.turnstile) return;
+      if (widgetHost.current.childElementCount > 0) return;
+      widgetId.current = window.turnstile.render(widgetHost.current, {
+        sitekey: SITE_KEY,
+        callback: (t: string) => setToken(t),
+        "error-callback": () => setToken(""),
+        "expired-callback": () => setToken(""),
+        theme: "light",
+        size: "compact",
+      });
+    };
+
+    if (window.turnstile) {
+      render();
+    } else if (!scriptLoaded.current) {
+      scriptLoaded.current = true;
+      const script = document.createElement("script");
+      script.src = TURNSTILE_SCRIPT;
+      script.async = true;
+      script.defer = true;
+      script.onload = render;
+      document.head.appendChild(script);
+    }
+    return () => {
+      cancelled = true;
+    };
+  }, [captchaReady]);
+
+  const resetCaptcha = useCallback(() => {
+    setToken("");
+    try {
+      window.turnstile?.reset(widgetId.current);
+    } catch {
+      /* widget 未就绪时忽略 */
+    }
+  }, []);
+
+  async function onSubmit(e: React.FormEvent) {
+    e.preventDefault();
+    if (!captchaReady) {
+      setStatus("error");
+      setMessage("体验查询即将开放，敬请期待。");
+      return;
+    }
+    if (!token) {
+      setStatus("error");
+      setMessage("请先完成安全验证。");
+      return;
+    }
+    setStatus("loading");
+    setMessage("");
+    setData(null);
+    try {
+      const res = await fetch("/api/oe-lookup", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ oe_code: code.trim(), turnstileToken: token }),
+      });
+      const json = (await res.json()) as {
+        ok?: boolean;
+        data?: LookupData;
+        message?: string;
+      };
+      if (!res.ok || !json.ok || !json.data) {
+        setStatus("error");
+        setMessage(json.message ?? "查询失败，请稍后重试。");
+      } else {
+        setData(json.data);
+        setStatus("done");
+      }
+    } catch {
+      setStatus("error");
+      setMessage("网络异常，请稍后重试。");
+    } finally {
+      // 令牌一次性；无论成败都重置，防止复用
+      resetCaptcha();
+    }
+  }
+
+  return (
+    <div className="mt-7 rounded-xl border border-brand-green/15 bg-white/80 p-4 shadow-sm backdrop-blur-sm md:mt-8 md:p-5">
+      {/* 标题行 */}
+      <div className="flex items-center gap-2">
+        <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-brand-green-soft text-brand-green">
+          <Search className="h-3.5 w-3.5" strokeWidth={2} />
+        </span>
+        <div className="min-w-0">
+          <p className="text-sm font-bold leading-snug">OE 号免费试查</p>
+          <p className="text-[11px] leading-tight text-muted-foreground">
+            输入 OE 号，先看看底层数据怎么说话
+          </p>
+        </div>
+        <span className="ml-auto hidden shrink-0 rounded-full bg-brand-green-soft px-2 py-0.5 text-[10px] font-semibold text-brand-green sm:inline-block">
+          每天 3 次
+        </span>
+      </div>
+
+      {/* 查询表单 */}
+      <form onSubmit={onSubmit} className="mt-3">
+        <div className="flex flex-col gap-2 sm:flex-row">
+          <input
+            value={code}
+            onChange={(e) => setCode(e.target.value)}
+            placeholder="例如：06H103495"
+            aria-label="OE 号"
+            maxLength={32}
+            className="h-10 min-w-0 flex-1 rounded-lg border bg-white px-3 text-sm outline-none transition-colors placeholder:text-muted-foreground/60 focus:border-brand-green focus:ring-2 focus:ring-brand-green/20"
+          />
+          <Button
+            type="submit"
+            size="default"
+            disabled={status === "loading"}
+            className="h-10 shrink-0 rounded-lg px-5"
+          >
+            {status === "loading" ? (
+              <>
+                <Loader2 className="mr-1.5 h-4 w-4 animate-spin" /> 查询中
+              </>
+            ) : (
+              <>
+                免费查询 <ArrowRight className="ml-1 h-4 w-4" />
+              </>
+            )}
+          </Button>
+        </div>
+
+        {/* Turnstile 挂件 / 未配置降级提示 */}
+        <div className="mt-3 min-h-[52px]">
+          {captchaReady ? (
+            <div ref={widgetHost} className="turnstile-host" />
+          ) : (
+            <p className="flex items-center gap-1.5 text-[11px] text-muted-foreground">
+              <ShieldCheck className="h-3.5 w-3.5 text-brand-green" strokeWidth={1.75} />
+              体验查询即将开放，完整数据可联系主理人获取。
+            </p>
+          )}
+        </div>
+      </form>
+
+      {/* 错误提示 */}
+      {status === "error" && message && (
+        <p role="alert" className="mt-2 rounded-lg bg-brand-orange-soft px-3 py-2 text-xs leading-relaxed text-brand-orange-ink">
+          {message}
+        </p>
+      )}
+
+      {/* 查询结果：残缺展示 + 转化收口 */}
+      {status === "done" && data && (
+        <div className="mt-4 rounded-xl border border-brand-green/20 bg-brand-green-soft/30 p-4">
+          <div className="flex items-baseline justify-between gap-3">
+            <p className="truncate text-sm font-bold">{data.oeCode}</p>
+            <span className="shrink-0 text-[11px] text-muted-foreground">
+              {data.partName}
+            </span>
+          </div>
+
+          <div className="mt-3 grid grid-cols-2 gap-3">
+            <div className="rounded-lg border bg-white px-3 py-2.5">
+              <p className="text-[11px] text-muted-foreground">建议售价</p>
+              <p className="mt-0.5 text-lg font-bold text-brand-green">
+                ¥{data.price.toLocaleString("zh-CN", { maximumFractionDigits: 2 })}
+              </p>
+            </div>
+            <div className="rounded-lg border bg-white px-3 py-2.5">
+              <p className="text-[11px] text-muted-foreground">预估毛利</p>
+              <p className="mt-0.5 text-lg font-bold text-brand-green">{data.margin || "—"}</p>
+            </div>
+          </div>
+
+          {/* 适配车型：只给数量，清单马赛克遮挡 */}
+          <div className="mt-3 rounded-lg border bg-white px-3 py-2.5">
+            <div className="flex items-center justify-between gap-2">
+              <p className="text-[11px] text-muted-foreground">适配车型</p>
+              <p className="text-sm font-bold">共适配 {data.fitmentCount} 款车型</p>
+            </div>
+            <div
+              className="group/mosaic relative mt-2 h-9 select-none overflow-hidden rounded-md bg-muted/60"
+              title="完整适配清单请登录中控台查看"
+            >
+              {/* 马赛克条纹：纯装饰，不含任何真实车型信息 */}
+              <div className="flex flex-col justify-center gap-1.5 px-2.5" aria-hidden>
+                <span className="block h-2 w-3/5 rounded-full bg-foreground/15 blur-[2px]" />
+                <span className="block h-2 w-4/5 rounded-full bg-foreground/15 blur-[2px]" />
+              </div>
+              <div className="absolute inset-0 flex items-center justify-center bg-white/45 opacity-100 transition-opacity">
+                <span className="flex items-center gap-1 text-[11px] font-medium text-foreground/80">
+                  <LockKeyhole className="h-3 w-3" /> 完整适配清单请登录中控台查看
+                </span>
+              </div>
+            </div>
+          </div>
+
+          <p className="mt-2.5 flex items-center gap-1 text-[11px] text-muted-foreground">
+            <ShieldCheck className="h-3 w-3 text-brand-green" strokeWidth={1.75} />
+            今日还可免费查询 {data.remaining} 次
+          </p>
+
+          {/* 转化收口：解锁完整权限 → 企微名片 */}
+          <Button
+            type="button"
+            variant="orange"
+            className="mt-3 h-11 w-full rounded-lg text-sm font-bold"
+            onClick={() => setWecomOpen(true)}
+          >
+            👉 前往金游智库解锁完整查询权限
+          </Button>
+          <p className="mt-2 text-center text-[11px] text-muted-foreground">
+            还没有账号？扫码添加主理人，备注「官网」优先通过
+          </p>
+        </div>
+      )}
+
+      <WecomDialog
+        open={wecomOpen}
+        onOpenChange={setWecomOpen}
+        from="home-oe-lookup-unlock"
+        subject="OE 号免费试查 · 解锁完整权限"
+      />
+    </div>
+  );
+}
