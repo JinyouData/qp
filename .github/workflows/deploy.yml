@@ -56,7 +56,9 @@ jobs:
         if: steps.creds.outputs.ready == 'true'
         uses: actions/setup-node@v4
         with:
-          node-version: 20
+          # Node 22：@supabase/* 2.118+ 要求 >=22；同时 V8 字符串上限更宽松，
+          # 避免 next-on-pages 登记大量预渲染路由时抛 Invalid string length。
+          node-version: 22
           cache: npm
 
       - name: Install dependencies

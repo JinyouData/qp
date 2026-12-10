@@ -300,8 +300,17 @@ export function getAllOeEntries(): OeEntry[] {
   return readAll();
 }
 
-/** 每页展示的 OE 词条数：与客户案例库 CASES_PER_PAGE 保持一致 */
-export const OE_PER_PAGE = 6;
+/**
+ * 每页展示的 OE 词条数。
+ *
+ * 注意：不要调回 6。next-on-pages 会把每个预渲染页（HTML + .rsc 两份）
+ * 登记进 worker 路由清单，词条库分页的页数直接决定路由总量。
+ * 2026-12 曾因 6 条/页产生 1967 页（3934 路由），叠加后总路由 4090，
+ * 触发 Cloudflare 构建阶段 `Invalid string length`（V8 字符串上限），
+ * 导致 #155~#167 连续 13 次构建失败、线上停更一周。
+ * 调到 24 后页数降到 ~500，总路由回到 #154（成功）时的量级，并留足日增余量。
+ */
+export const OE_PER_PAGE = 24;
 
 export function getOeTotalPages(): number {
   return Math.max(1, Math.ceil(readAll().length / OE_PER_PAGE));
