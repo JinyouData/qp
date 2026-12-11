@@ -42,6 +42,8 @@ declare global {
           "expired-callback"?: () => void;
           theme?: "light" | "dark";
           size?: "normal" | "compact";
+          appearance?: "always" | "execute" | "interaction-only";
+          execution?: "render" | "execute";
         }
       ) => string;
       reset: (widgetId?: string) => void;
@@ -55,6 +57,8 @@ export function OeLookup() {
   const [status, setStatus] = useState<"idle" | "loading" | "done" | "error">("idle");
   const [message, setMessage] = useState("");
   const [data, setData] = useState<LookupData | null>(null);
+  const [verified, setVerified] = useState(false);
+  const [captchaError, setCaptchaError] = useState(false);
   const [wecomOpen, setWecomOpen] = useState(false);
   const widgetHost = useRef<HTMLDivElement>(null);
   const widgetId = useRef<string | undefined>(undefined);
@@ -72,9 +76,24 @@ export function OeLookup() {
       if (widgetHost.current.childElementCount > 0) return;
       widgetId.current = window.turnstile.render(widgetHost.current, {
         sitekey: SITE_KEY,
-        callback: (t: string) => setToken(t),
-        "error-callback": () => setToken(""),
-        "expired-callback": () => setToken(""),
+        // interaction-only：绝大多数访客全程看不到挂件，只有被判定需要交互时才出现
+        appearance: "interaction-only",
+        execution: "render",
+        callback: (t: string) => {
+          setToken(t);
+          setVerified(true);
+          setCaptchaError(false);
+        },
+        "error-callback": () => {
+          setToken("");
+          setVerified(false);
+          setCaptchaError(true);
+        },
+        "expired-callback": () => {
+          setToken("");
+          setVerified(false);
+          setCaptchaError(false);
+        },
         theme: "light",
         size: "compact",
       });
@@ -98,12 +117,16 @@ export function OeLookup() {
 
   const resetCaptcha = useCallback(() => {
     setToken("");
+    setVerified(false);
+    setCaptchaError(false);
     try {
       window.turnstile?.reset(widgetId.current);
     } catch {
       /* widget 未就绪时忽略 */
     }
   }, []);
+
+  const verifying = captchaReady && !verified && !captchaError;
 
   async function onSubmit(e: React.FormEvent) {
     e.preventDefault();
@@ -112,9 +135,14 @@ export function OeLookup() {
       setMessage("体验查询即将开放，敬请期待。");
       return;
     }
+    if (captchaError) {
+      setStatus("error");
+      setMessage("安全验证失败，请点击下方重试。");
+      return;
+    }
     if (!token) {
       setStatus("error");
-      setMessage("请先完成安全验证。");
+      setMessage("安全校验中，请稍候再点一次。");
       return;
     }
     setStatus("loading");
@@ -179,12 +207,16 @@ export function OeLookup() {
           <Button
             type="submit"
             size="default"
-            disabled={status === "loading"}
+            disabled={status === "loading" || verifying}
             className="h-10 shrink-0 rounded-lg px-5"
           >
             {status === "loading" ? (
               <>
                 <Loader2 className="mr-1.5 h-4 w-4 animate-spin" /> 查询中
+              </>
+            ) : verifying ? (
+              <>
+                <Loader2 className="mr-1.5 h-4 w-4 animate-spin" /> 校验中
               </>
             ) : (
               <>
@@ -194,10 +226,36 @@ export function OeLookup() {
           </Button>
         </div>
 
-        {/* Turnstile 挂件 / 未配置降级提示 */}
-        <div className="mt-3 min-h-[52px]">
+        {/* Turnstile 状态：interaction-only 模式下绝大多数访客看不到挂件；
+            验证通过后收起挂件，只留一行极轻的状态提示，不再一直挂着大方框 */}
+        <div className="mt-2.5">
           {captchaReady ? (
-            <div ref={widgetHost} className="turnstile-host" />
+            <>
+              <div className="min-h-[16px]">
+                {captchaError ? (
+                  <button
+                    type="button"
+                    onClick={resetCaptcha}
+                    className="inline-flex items-center gap-1 text-[11px] text-brand-orange-ink underline underline-offset-2"
+                  >
+                    <ShieldCheck className="h-3 w-3" strokeWidth={1.75} />
+                    安全验证失败，点击重试
+                  </button>
+                ) : verified ? (
+                  <span className="inline-flex items-center gap-1 text-[11px] text-brand-green">
+                    <ShieldCheck className="h-3 w-3" strokeWidth={2} />
+                    安全验证已通过
+                  </span>
+                ) : (
+                  <span className="inline-flex items-center gap-1 text-[11px] text-muted-foreground">
+                    <Loader2 className="h-3 w-3 animate-spin" />
+                    安全校验中…
+                  </span>
+                )}
+              </div>
+              {/* 保持挂载，reset 时才能重新Challenge；验证通过后视觉收起 */}
+              <div ref={widgetHost} className={verified ? "hidden" : "turnstile-host"} />
+            </>
           ) : (
             <p className="flex items-center gap-1.5 text-[11px] text-muted-foreground">
               <ShieldCheck className="h-3.5 w-3.5 text-brand-green" strokeWidth={1.75} />
