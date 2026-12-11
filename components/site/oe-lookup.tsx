@@ -41,7 +41,7 @@ declare global {
           "error-callback"?: () => void;
           "expired-callback"?: () => void;
           theme?: "light" | "dark";
-          size?: "normal" | "compact";
+          size?: "normal" | "compact" | "flexible";
           appearance?: "always" | "execute" | "interaction-only";
           execution?: "render" | "execute";
         }
@@ -63,41 +63,58 @@ export function OeLookup() {
   const widgetHost = useRef<HTMLDivElement>(null);
   const widgetId = useRef<string | undefined>(undefined);
   const scriptLoaded = useRef(false);
+  /** 回调是否已完成：用于 15 秒兜底，避免脚本静默失败时一直转 */
+  const doneRef = useRef(false);
+  /** 供重试时重新渲染挂件（脚本加载失败/挂件未生成时用） */
+  const renderRef = useRef<() => void>(() => {});
 
   const captchaReady = Boolean(SITE_KEY);
 
-  // 显式渲染 Turnstile（只加载一次脚本，令牌一次性消费后可 reset）
+  // 显式渲染 Turnstile（脚本只加载一次；失败可重试，完成自动收起）
   useEffect(() => {
     if (!captchaReady || !widgetHost.current) return;
     let cancelled = false;
+    let guard: ReturnType<typeof setTimeout> | undefined;
 
     const render = () => {
       if (cancelled || !widgetHost.current || !window.turnstile) return;
       if (widgetHost.current.childElementCount > 0) return;
+      doneRef.current = false;
       widgetId.current = window.turnstile.render(widgetHost.current, {
         sitekey: SITE_KEY,
-        // interaction-only：绝大多数访客全程看不到挂件，只有被判定需要交互时才出现
-        appearance: "interaction-only",
+        // 注意：interaction-only 在部分手机浏览器（如微信内置 Safari）会静默不回调，
+        // 导致一直转；改回 always 保证可见可完成，验证通过后由状态行自动收起挂件。
+        appearance: "always",
         execution: "render",
         callback: (t: string) => {
+          doneRef.current = true;
           setToken(t);
           setVerified(true);
           setCaptchaError(false);
         },
         "error-callback": () => {
+          doneRef.current = false;
           setToken("");
           setVerified(false);
           setCaptchaError(true);
         },
         "expired-callback": () => {
+          doneRef.current = false;
           setToken("");
           setVerified(false);
           setCaptchaError(false);
         },
         theme: "light",
-        size: "compact",
+        // flexible：宽度自适应容器、高度 65px，比 compact 的 140px 矮很多
+        size: "flexible",
       });
     };
+    renderRef.current = render;
+
+    // 15 秒内既没成功也没明确报错 → 判定静默失败，给用户重试入口，绝不无限转
+    guard = setTimeout(() => {
+      if (!cancelled && !doneRef.current) setCaptchaError(true);
+    }, 15000);
 
     if (window.turnstile) {
       render();
@@ -108,10 +125,14 @@ export function OeLookup() {
       script.async = true;
       script.defer = true;
       script.onload = render;
+      script.onerror = () => {
+        if (!cancelled) setCaptchaError(true);
+      };
       document.head.appendChild(script);
     }
     return () => {
       cancelled = true;
+      if (guard) clearTimeout(guard);
     };
   }, [captchaReady]);
 
@@ -119,10 +140,19 @@ export function OeLookup() {
     setToken("");
     setVerified(false);
     setCaptchaError(false);
+    doneRef.current = false;
     try {
-      window.turnstile?.reset(widgetId.current);
+      // 挂件没生成（脚本加载失败/首次尚未渲染）时重新渲染，否则只 reset 换一次性令牌
+      if (
+        window.turnstile &&
+        (!widgetHost.current || widgetHost.current.childElementCount === 0)
+      ) {
+        renderRef.current();
+      } else {
+        window.turnstile?.reset(widgetId.current);
+      }
     } catch {
-      /* widget 未就绪时忽略 */
+      renderRef.current();
     }
   }, []);
 
