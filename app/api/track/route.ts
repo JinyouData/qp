@@ -248,12 +248,25 @@ export async function POST(req: Request) {
     return NextResponse.json({ ok: false, error: "事件格式不正确" }, { status: 422 });
   }
 
+  // 事件与 PV 共用同一套服务端判定：UA 命中爬虫打 bot/device 标记，来源只信
+  // 服务端按 referrer 的归类。中控台雷达读 props.bot / props.device 把这类
+  // 事件排除出真人统计；前端自报的 source、device 一律不采信。
+  const eventProps: Record<string, string | number | boolean> = {
+    ...(parsed.data.props ?? {}),
+    source: classify(clean(parsed.data.referrer, 200), null),
+  };
+  if (isBotUA(req)) {
+    eventProps.bot = true;
+    eventProps.device = BOT_DEVICE;
+  }
+  const eventReferrer = clean(parsed.data.referrer, 200);
+
   const { error } = await db.from("events").insert({
     event: parsed.data.event,
-    props: parsed.data.props ?? {},
+    props: eventProps,
     path: parsed.data.path ?? null,
     channel: parsed.data.channel ?? null,
-    referrer: parsed.data.referrer ?? null,
+    referrer: eventReferrer,
     created_at: parsed.data.ts ?? new Date().toISOString(),
   });
 
