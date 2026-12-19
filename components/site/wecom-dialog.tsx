@@ -35,6 +35,7 @@ export function WecomCtaButton({
   className,
   iconOnly = false,
   ariaLabel,
+  remark,
 }: {
   /** 允许传 JSX（如移动端/PC 双文案 span）；string 依旧完全兼容全站既有调用 */
   label?: ReactNode;
@@ -46,6 +47,8 @@ export function WecomCtaButton({
   /** 只显示图标（用于悬浮圆钮等无文字位） */
   iconOnly?: boolean;
   ariaLabel?: string;
+  /** 指定添加备注（如 OE 结果页用 OE）；不传走全站默认「官网」 */
+  remark?: string;
 }) {
   const [open, setOpen] = useState(false);
 
@@ -60,7 +63,7 @@ export function WecomCtaButton({
       >
         {iconOnly ? <MessageCircle className="h-5 w-5" /> : label ?? WECOM.ctaLabel}
       </Button>
-      <WecomDialog open={open} onOpenChange={setOpen} from={from} subject={subject} />
+      <WecomDialog open={open} onOpenChange={setOpen} from={from} subject={subject} remark={remark} />
     </>
   );
 }
@@ -71,6 +74,7 @@ export function WecomDialog({
   from = "site",
   subject,
   notice,
+  remark,
 }: {
   open: boolean;
   onOpenChange: (v: boolean) => void;
@@ -80,6 +84,8 @@ export function WecomDialog({
   subject?: string;
   /** 自定义提示语（如「免费次数已用完」），显示在二维码上方；不传则保持原名片形态 */
   notice?: string;
+  /** 指定添加备注，默认全站「官网」；OE/测算结果页传 OE */
+  remark?: string;
 }) {
   // 弹窗打开即视为一次「联系主理人」意向
   useEffect(() => {
@@ -163,7 +169,7 @@ export function WecomDialog({
             </ul>
             <p className="mt-3 text-sm leading-relaxed text-foreground/85">{WECOM.note}</p>
             <p className="mt-2 text-[11px] text-muted-foreground">
-              添加时备注「{WECOM.remark}」优先通过
+              添加时备注「{remark || WECOM.remark}」优先通过
             </p>
           </div>
 

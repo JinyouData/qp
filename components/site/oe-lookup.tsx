@@ -6,7 +6,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { ArrowRight, Loader2, LockKeyhole, Search, ShieldCheck } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
-import { WecomDialog } from "@/components/site/wecom-dialog";
+import { WecomResultCard } from "@/components/site/wecom-result-card";
 
 /* ============================================================
    首屏「OE 号免费试查」极简组件
@@ -59,7 +59,6 @@ export function OeLookup() {
   const [data, setData] = useState<LookupData | null>(null);
   const [verified, setVerified] = useState(false);
   const [captchaError, setCaptchaError] = useState(false);
-  const [wecomOpen, setWecomOpen] = useState(false);
   const widgetHost = useRef<HTMLDivElement>(null);
   const widgetId = useRef<string | undefined>(undefined);
   const scriptLoaded = useRef(false);
@@ -74,7 +73,6 @@ export function OeLookup() {
   useEffect(() => {
     if (!captchaReady || !widgetHost.current) return;
     let cancelled = false;
-    let guard: ReturnType<typeof setTimeout> | undefined;
 
     const render = () => {
       if (cancelled || !widgetHost.current || !window.turnstile) return;
@@ -112,7 +110,7 @@ export function OeLookup() {
     renderRef.current = render;
 
     // 15 秒内既没成功也没明确报错 → 判定静默失败，给用户重试入口，绝不无限转
-    guard = setTimeout(() => {
+    const guard = setTimeout(() => {
       if (!cancelled && !doneRef.current) setCaptchaError(true);
     }, 15000);
 
@@ -353,27 +351,13 @@ export function OeLookup() {
             今日还可免费查询 {data.remaining} 次
           </p>
 
-          {/* 转化收口：解锁完整权限 → 企微名片 */}
-          <Button
-            type="button"
-            variant="orange"
-            className="mt-3 h-11 w-full rounded-lg text-sm font-bold"
-            onClick={() => setWecomOpen(true)}
-          >
-            👉 前往金游智库解锁完整查询权限
-          </Button>
-          <p className="mt-2 text-center text-[11px] text-muted-foreground">
-            还没有账号？扫码添加主理人，备注「官网」优先通过
-          </p>
+          {/* 转化收口：结果页企微引导 → 全站统一主理人名片 */}
+          <WecomResultCard
+            from="home-oe-lookup-result"
+            subject={`${data.oeCode} 试查结果 · 完整适配清单`}
+          />
         </div>
       )}
-
-      <WecomDialog
-        open={wecomOpen}
-        onOpenChange={setWecomOpen}
-        from="home-oe-lookup-unlock"
-        subject="OE 号免费试查 · 解锁完整权限"
-      />
     </div>
   );
 }

@@ -17,6 +17,7 @@ import { Badge } from "@/components/ui/badge";
 import { Card, CardContent } from "@/components/ui/card";
 import { JsonLd, breadcrumbSchema } from "@/components/site/json-ld";
 import { WecomCtaButton } from "@/components/site/wecom-dialog";
+import { WecomResultCard } from "@/components/site/wecom-result-card";
 import { buildMetadata, CORE_KEYWORDS, SITE_URL } from "@/lib/seo";
 import { getOeEntryAsync, type OeEntry } from "@/lib/oe-catalog-edge";
 // 静态导入高频批次：Edge 路由里不能用 node:fs 扫描目录，
@@ -238,6 +239,12 @@ export default async function OeCodePage({ params }: { params: { oe_code: string
                 ))}
               </div>
             </div>
+
+            {/* 结果页企微引导：OE 结果直达主理人，备注 OE 拿完整清单与测算表 */}
+            <WecomResultCard
+              from={`oe-result:${entry.oeCode}`}
+              subject={`${entry.oeCode} 适配与利润测算结果`}
+            />
           </div>
 
           {/* 右侧 sticky 信息卡 */}

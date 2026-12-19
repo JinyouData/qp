@@ -84,10 +84,6 @@ function toResults(value: unknown): CaseMetric[] {
   return [];
 }
 
-function firstText(value: unknown): string {
-  return toParagraphs(value)[0] ?? "";
-}
-
 /** description 缺省由痛点 + 方案 + 结果自动拼装，控制在一个 meta 摘要的长度 */
 function buildDescription(
   fm: Record<string, unknown>,

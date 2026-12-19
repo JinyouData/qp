@@ -13,6 +13,7 @@ import {
 import { AI_TOOLS, todayKey, type ToolType } from "@/lib/ai-tools";
 import { radarVisitorId } from "@/lib/visitor-id";
 import { WecomDialog } from "./wecom-dialog";
+import { WecomResultCard } from "./wecom-result-card";
 
 /* ============================================================
    工具库 AI 助手 · 通用极简对话框（四个工具共用）
@@ -293,6 +294,14 @@ export function AiAssistantChat({ tool = "profit" }: { tool?: ToolType }) {
           <div className="flex items-center gap-2 text-xs text-muted-foreground">
             <Loader2 className="h-3.5 w-3.5 animate-spin" /> {cfg.loadingText}
           </div>
+        )}
+
+        {/* 对话结果页企微引导：拿到测算后可直接备注 OE 找主理人要完整清单 */}
+        {messages.some((m) => m.role === "assistant") && (
+          <WecomResultCard
+            from={`ai-result:${tool}`}
+            subject={`${cfg.name} · 测算结果`}
+          />
         )}
       </div>
 

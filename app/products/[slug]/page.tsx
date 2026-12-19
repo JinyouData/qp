@@ -8,7 +8,6 @@ import {
 
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader } from "@/components/ui/card";
-import { Badge } from "@/components/ui/badge";
 import { ProductIcon } from "@/components/site/icon";
 import { ProductCta } from "@/components/site/product-cta";
 import { ProductCard, LIBRARY_BADGE } from "@/components/site/product-card";
