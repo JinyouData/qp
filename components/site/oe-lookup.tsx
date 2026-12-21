@@ -16,6 +16,12 @@ import { WecomResultCard } from "@/components/site/wecom-result-card";
    - 车型清单：马赛克遮挡，悬浮提示「完整适配清单请登录中控台查看」
    - 绝不渲染供应商 / 来源价字段（接口本身也不返回）
    转化收口：结果下方「前往金游智库解锁完整查询权限」→ 企微名片
+
+   Turnstile 状态机（2026-12-21 重构，修复手机端反复转圈）：
+   - 脚本尽早预加载且幂等，加载失败允许真正重试
+   - 点一次查询＝一次 challenge + 自动衔接查询，token 一次性不复用
+   - 每一次 challenge 都单独挂 15 秒超时兜底，绝不无限转
+   - 验证完成 / 查询结束后 remove 挂件，不再有 hidden 容器里 reset 的坑
    ============================================================ */
 
 interface LookupData {
@@ -29,6 +35,7 @@ interface LookupData {
 
 const SITE_KEY = process.env.NEXT_PUBLIC_TURNSTILE_SITE_KEY ?? "";
 const TURNSTILE_SCRIPT = "https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit";
+const CAPTCHA_TIMEOUT_MS = 15000;
 
 declare global {
   interface Window {
@@ -47,161 +54,197 @@ declare global {
         }
       ) => string;
       reset: (widgetId?: string) => void;
+      remove: (widgetId?: string) => void;
     };
   }
 }
 
+type Phase = "idle" | "verifying" | "querying" | "done" | "error";
+
 export function OeLookup() {
   const [code, setCode] = useState("");
-  const [token, setToken] = useState("");
-  const [status, setStatus] = useState<"idle" | "loading" | "done" | "error">("idle");
+  const [phase, setPhase] = useState<Phase>("idle");
   const [message, setMessage] = useState("");
   const [data, setData] = useState<LookupData | null>(null);
-  const [verified, setVerified] = useState(false);
-  const [captchaError, setCaptchaError] = useState(false);
+
+  /** 点查询时锁定的 OE 号：challenge 回调后用它发起查询，避免用户中途改输入串号 */
+  const pendingCode = useRef("");
   const widgetHost = useRef<HTMLDivElement>(null);
   const widgetId = useRef<string | undefined>(undefined);
-  const scriptLoaded = useRef(false);
-  /** 回调是否已完成：用于 15 秒兜底，避免脚本静默失败时一直转 */
-  const doneRef = useRef(false);
-  /** 供重试时重新渲染挂件（脚本加载失败/挂件未生成时用） */
-  const renderRef = useRef<() => void>(() => {});
+  /** 脚本加载的幂等 Promise；失败时置空以允许重试 */
+  const scriptPromise = useRef<Promise<void> | null>(null);
+  /** 当前 challenge 的超时兜底 timer，每次挑战都重新挂 */
+  const guardTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
 
   const captchaReady = Boolean(SITE_KEY);
 
-  // 显式渲染 Turnstile（脚本只加载一次；失败可重试，完成自动收起）
-  useEffect(() => {
-    if (!captchaReady || !widgetHost.current) return;
-    let cancelled = false;
-
-    const render = () => {
-      if (cancelled || !widgetHost.current || !window.turnstile) return;
-      if (widgetHost.current.childElementCount > 0) return;
-      doneRef.current = false;
-      widgetId.current = window.turnstile.render(widgetHost.current, {
-        sitekey: SITE_KEY,
-        // 注意：interaction-only 在部分手机浏览器（如微信内置 Safari）会静默不回调，
-        // 导致一直转；改回 always 保证可见可完成，验证通过后由状态行自动收起挂件。
-        appearance: "always",
-        execution: "render",
-        callback: (t: string) => {
-          doneRef.current = true;
-          setToken(t);
-          setVerified(true);
-          setCaptchaError(false);
-        },
-        "error-callback": () => {
-          doneRef.current = false;
-          setToken("");
-          setVerified(false);
-          setCaptchaError(true);
-        },
-        "expired-callback": () => {
-          doneRef.current = false;
-          setToken("");
-          setVerified(false);
-          setCaptchaError(false);
-        },
-        theme: "light",
-        // flexible：宽度自适应容器、高度 65px，比 compact 的 140px 矮很多
-        size: "flexible",
-      });
-    };
-    renderRef.current = render;
-
-    // 15 秒内既没成功也没明确报错 → 判定静默失败，给用户重试入口，绝不无限转
-    const guard = setTimeout(() => {
-      if (!cancelled && !doneRef.current) setCaptchaError(true);
-    }, 15000);
-
-    if (window.turnstile) {
-      render();
-    } else if (!scriptLoaded.current) {
-      scriptLoaded.current = true;
+  /** 幂等加载 Turnstile 脚本；失败清空 Promise，重试时能真正重新加载 */
+  const loadScript = useCallback((): Promise<void> => {
+    if (typeof window === "undefined") return Promise.reject(new Error("no window"));
+    if (window.turnstile) return Promise.resolve();
+    if (scriptPromise.current) return scriptPromise.current;
+    scriptPromise.current = new Promise<void>((resolve, reject) => {
       const script = document.createElement("script");
       script.src = TURNSTILE_SCRIPT;
       script.async = true;
       script.defer = true;
-      script.onload = render;
+      script.onload = () => resolve();
       script.onerror = () => {
-        if (!cancelled) setCaptchaError(true);
+        scriptPromise.current = null;
+        reject(new Error("turnstile script load failed"));
       };
       document.head.appendChild(script);
-    }
-    return () => {
-      cancelled = true;
-      if (guard) clearTimeout(guard);
-    };
-  }, [captchaReady]);
+    });
+    return scriptPromise.current;
+  }, []);
 
-  const resetCaptcha = useCallback(() => {
-    setToken("");
-    setVerified(false);
-    setCaptchaError(false);
-    doneRef.current = false;
-    try {
-      // 挂件没生成（脚本加载失败/首次尚未渲染）时重新渲染，否则只 reset 换一次性令牌
-      if (
-        window.turnstile &&
-        (!widgetHost.current || widgetHost.current.childElementCount === 0)
-      ) {
-        renderRef.current();
-      } else {
-        window.turnstile?.reset(widgetId.current);
-      }
-    } catch {
-      renderRef.current();
+  const clearGuard = useCallback(() => {
+    if (guardTimer.current) {
+      clearTimeout(guardTimer.current);
+      guardTimer.current = undefined;
     }
   }, []);
 
-  const verifying = captchaReady && !verified && !captchaError;
+  /** 每次 challenge 都独立挂兜底：超时 = 静默失败，给用户明确重试入口 */
+  const armGuard = useCallback(() => {
+    clearGuard();
+    guardTimer.current = setTimeout(() => {
+      setPhase("error");
+      setMessage("安全验证超时或网络较慢，请点击重试。");
+    }, CAPTCHA_TIMEOUT_MS);
+  }, [clearGuard]);
 
-  async function onSubmit(e: React.FormEvent) {
+  /** 销毁挂件：验证通过后收起，避免 hidden 容器里 reset 的异常 */
+  const destroyWidget = useCallback(() => {
+    if (widgetId.current) {
+      try {
+        window.turnstile?.remove(widgetId.current);
+      } catch {
+        /* 挂件已失效时忽略 */
+      }
+      widgetId.current = undefined;
+    }
+    if (widgetHost.current) widgetHost.current.innerHTML = "";
+  }, []);
+
+  /** 拿到 token 后直接查询，验证与查询一次点完成 */
+  const runQuery = useCallback(
+    async (oe: string, tk: string) => {
+      setPhase("querying");
+      setMessage("");
+      setData(null);
+      try {
+        const res = await fetch("/api/oe-lookup", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ oe_code: oe, turnstileToken: tk }),
+        });
+        const json = (await res.json()) as {
+          ok?: boolean;
+          data?: LookupData;
+          message?: string;
+        };
+        if (!res.ok || !json.ok || !json.data) {
+          setPhase("error");
+          setMessage(json.message ?? "查询失败，请稍后重试。");
+        } else {
+          setData(json.data);
+          setPhase("done");
+        }
+      } catch {
+        setPhase("error");
+        setMessage("网络异常，请稍后重试。");
+      } finally {
+        clearGuard();
+        destroyWidget();
+      }
+    },
+    [clearGuard, destroyWidget]
+  );
+
+  /** 发起一轮完整 challenge：脚本 → 渲染挂件 → 回调自动查询 */
+  const startChallenge = useCallback(async () => {
+    setPhase("verifying");
+    setMessage("");
+    // 从点击就计时，把脚本加载时间也算进去
+    armGuard();
+    try {
+      await loadScript();
+    } catch {
+      clearGuard();
+      setPhase("error");
+      setMessage("安全组件加载失败，请检查网络后重试。");
+      return;
+    }
+    if (!widgetHost.current || !window.turnstile) {
+      clearGuard();
+      setPhase("error");
+      setMessage("安全组件不可用，请刷新页面重试。");
+      return;
+    }
+    destroyWidget();
+    try {
+      widgetId.current = window.turnstile.render(widgetHost.current, {
+        sitekey: SITE_KEY,
+        // always：可见可完成；interaction-only 在部分手机浏览器静默不回调
+        appearance: "always",
+        execution: "render",
+        theme: "light",
+        // flexible：宽度自适应、约 65px 高
+        size: "flexible",
+        callback: (t: string) => {
+          clearGuard();
+          runQuery(pendingCode.current, t);
+        },
+        "error-callback": () => {
+          clearGuard();
+          setPhase("error");
+          setMessage("安全验证失败，请点击重试。");
+        },
+        "expired-callback": () => {
+          clearGuard();
+          setPhase("error");
+          setMessage("安全验证已过期，请点击重试。");
+        },
+      });
+    } catch {
+      clearGuard();
+      setPhase("error");
+      setMessage("安全验证初始化失败，请重试。");
+    }
+  }, [armGuard, clearGuard, destroyWidget, loadScript, runQuery]);
+
+  // 页面进入即预加载脚本（Cloudflare 建议尽早执行），但不渲染挂件
+  useEffect(() => {
+    if (!captchaReady) return;
+    loadScript().catch(() => {
+      /* 首屏预加载失败不打扰用户，等点查询时再试 */
+    });
+    return () => clearGuard();
+  }, [captchaReady, loadScript, clearGuard]);
+
+  function onSubmit(e: React.FormEvent) {
     e.preventDefault();
     if (!captchaReady) {
-      setStatus("error");
+      setPhase("error");
       setMessage("体验查询即将开放，敬请期待。");
       return;
     }
-    if (captchaError) {
-      setStatus("error");
-      setMessage("安全验证失败，请点击下方重试。");
+    if (phase === "verifying" || phase === "querying") return;
+    const trimmed = code.trim();
+    if (!trimmed) {
+      setPhase("error");
+      setMessage("请输入 OE 号。");
       return;
     }
-    if (!token) {
-      setStatus("error");
-      setMessage("安全校验中，请稍候再点一次。");
-      return;
-    }
-    setStatus("loading");
-    setMessage("");
-    setData(null);
-    try {
-      const res = await fetch("/api/oe-lookup", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ oe_code: code.trim(), turnstileToken: token }),
-      });
-      const json = (await res.json()) as {
-        ok?: boolean;
-        data?: LookupData;
-        message?: string;
-      };
-      if (!res.ok || !json.ok || !json.data) {
-        setStatus("error");
-        setMessage(json.message ?? "查询失败，请稍后重试。");
-      } else {
-        setData(json.data);
-        setStatus("done");
-      }
-    } catch {
-      setStatus("error");
-      setMessage("网络异常，请稍后重试。");
-    } finally {
-      // 令牌一次性；无论成败都重置，防止复用
-      resetCaptcha();
-    }
+    pendingCode.current = trimmed;
+    // token 一次性：每次查询都重新验证，点一次自动完成验证 + 查询
+    void startChallenge();
   }
+
+  const verifying = phase === "verifying";
+  const querying = phase === "querying";
+  const verified = phase === "done" || phase === "querying";
 
   return (
     <div className="mt-7 rounded-xl border border-brand-green/15 bg-white/80 p-4 shadow-sm backdrop-blur-sm md:mt-8 md:p-5">
@@ -235,10 +278,10 @@ export function OeLookup() {
           <Button
             type="submit"
             size="default"
-            disabled={status === "loading" || verifying}
+            disabled={verifying || querying}
             className="h-10 shrink-0 rounded-lg px-5"
           >
-            {status === "loading" ? (
+            {querying ? (
               <>
                 <Loader2 className="mr-1.5 h-4 w-4 animate-spin" /> 查询中
               </>
@@ -254,35 +297,34 @@ export function OeLookup() {
           </Button>
         </div>
 
-        {/* Turnstile 状态：interaction-only 模式下绝大多数访客看不到挂件；
-            验证通过后收起挂件，只留一行极轻的状态提示，不再一直挂着大方框 */}
+        {/* Turnstile 状态：只在验证中显示挂件，完成即销毁，失败给明确重试 */}
         <div className="mt-2.5">
           {captchaReady ? (
             <>
               <div className="min-h-[16px]">
-                {captchaError ? (
+                {phase === "error" ? (
                   <button
                     type="button"
-                    onClick={resetCaptcha}
+                    onClick={() => void startChallenge()}
                     className="inline-flex items-center gap-1 text-[11px] text-brand-orange-ink underline underline-offset-2"
                   >
                     <ShieldCheck className="h-3 w-3" strokeWidth={1.75} />
-                    安全验证失败，点击重试
+                    验证未通过，点击重试
                   </button>
                 ) : verified ? (
                   <span className="inline-flex items-center gap-1 text-[11px] text-brand-green">
                     <ShieldCheck className="h-3 w-3" strokeWidth={2} />
                     安全验证已通过
                   </span>
-                ) : (
+                ) : verifying ? (
                   <span className="inline-flex items-center gap-1 text-[11px] text-muted-foreground">
                     <Loader2 className="h-3 w-3 animate-spin" />
-                    安全校验中…
+                    安全校验中，首次加载可能较慢…
                   </span>
-                )}
+                ) : null}
               </div>
-              {/* 保持挂载，reset 时才能重新Challenge；验证通过后视觉收起 */}
-              <div ref={widgetHost} className={verified ? "hidden" : "turnstile-host"} />
+              {/* 挂件容器常驻；验证时 render，结束由 destroyWidget 清空 */}
+              <div ref={widgetHost} className="turnstile-host" />
             </>
           ) : (
             <p className="flex items-center gap-1.5 text-[11px] text-muted-foreground">
@@ -294,14 +336,14 @@ export function OeLookup() {
       </form>
 
       {/* 错误提示 */}
-      {status === "error" && message && (
+      {phase === "error" && message && (
         <p role="alert" className="mt-2 rounded-lg bg-brand-orange-soft px-3 py-2 text-xs leading-relaxed text-brand-orange-ink">
           {message}
         </p>
       )}
 
       {/* 查询结果：残缺展示 + 转化收口 */}
-      {status === "done" && data && (
+      {phase === "done" && data && (
         <div className="mt-4 rounded-xl border border-brand-green/20 bg-brand-green-soft/30 p-4">
           <div className="flex items-baseline justify-between gap-3">
             <p className="truncate text-sm font-bold">{data.oeCode}</p>
