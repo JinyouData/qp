@@ -28,20 +28,31 @@ export const metadata: Metadata = {
     shortcut: "/favicon.ico",
   },
   alternates: { canonical: absoluteUrl("/") },
+  // 企微/微信分享卡片：og:title 用纯文本短标题（≤32 字符，无 | 与破折号），
+  // og:image 走带日期的新文件名破企微对旧 URL 的强缓存（灰链根因）。
   openGraph: {
     type: "website",
     url: absoluteUrl("/"),
     siteName: SITE_NAME,
     locale: "zh_CN",
-    title: `${SITE_NAME} | ${SITE_SLOGAN}`,
+    title: "汽配知识局 汽配跨境数据智库",
     description: `${SITE_SLOGAN}。${SITE_SUB}。`,
-    images: [{ url: absoluteUrl("/og/default.png"), width: 1200, height: 630 }],
+    images: [
+      {
+        url: absoluteUrl("/og/default-20261221.png"),
+        secureUrl: absoluteUrl("/og/default-20261221.png"),
+        type: "image/png",
+        width: 1200,
+        height: 630,
+        alt: "汽配知识局 汽配跨境数据智库",
+      },
+    ],
   },
   twitter: {
     card: "summary_large_image",
-    title: `${SITE_NAME} | ${SITE_SLOGAN}`,
+    title: "汽配知识局 汽配跨境数据智库",
     description: `${SITE_SLOGAN}。${SITE_SUB}。`,
-    images: [absoluteUrl("/og/default.png")],
+    images: [absoluteUrl("/og/default-20261221.png")],
   },
 };
 
