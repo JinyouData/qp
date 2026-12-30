@@ -71,13 +71,13 @@ export const FALLBACK_PRODUCTS: Product[] = [
      AI 助手组成，卡片直接由 library-sections.tsx 渲染并指向 /tools/ai-* 路由，
      不再是产品详情模板里的一张 Excel，因此这里不保留任何 tools 产品行。 */
 
-  /* ================= 板块三 · 数据库（¥999 / 年 · 核心，看透真实利润） ================= */
+  /* ================= 板块三 · 数据库（新售三档：9.9 / 99 / 999，核心为年卡） ================= */
   {
     id: 9, slug: "data-subscription", name: "金游智库·专属查询账号", icon: "line-chart", library: "data", category: "reports",
     positioning: "开通金游智库专属查询账号，看透真实利润",
     problem: "利润被错配、错价、错货源一点点吃掉，账上看着赚钱，实际在亏",
     audience: "要把利润算清楚的卖家、经销商与修理厂",
-    deliverable: "金游智库 Client 只读账号（一人一号）+ 312 万 SKU 检索 + OE 号匹配 + 万家供货商评级，无限次查询",
+    deliverable: "金游智库 Client 只读账号（一人一号）+ 312 万 SKU 全量检索 + OE 号匹配 + 完整适配明细 + 万家供货商评级 + 批量导出 + API 接入与优先更新；正常使用不限次，脚本级高频有防护",
     price: "¥999 / 年",
     cta_type: "buy", third_party_url: null, third_party_platform: "企业微信", planet_url: null,
   },
@@ -229,7 +229,7 @@ const RETIRED_PRODUCT_SLUGS = new Set([
  * 代码里的产品目录 = 唯一真源（2026-11-14 三库定调，全站封板）。
  *
  * 背景：官网的产品数据来自 Supabase products 表，但库里还留着改版前的
- * 名字、价格与旧的 tier 枚举（如「订阅数据产品 ¥699」、tier=course）。
+ * 名字、价格与旧的 tier 枚举（历史旧档位、tier=course）。
  * 只要库里有一条 tier 不在枚举内，整块板块就会消失（第三档曾经整块空掉）。
  *
  * 所以读取层改为：已知 slug 一律用代码目录（名称 / 定价 / 归类 / 文案），

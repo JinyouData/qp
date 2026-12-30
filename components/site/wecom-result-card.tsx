@@ -12,7 +12,7 @@ import { WECOM } from "@/lib/brand";
 
 /** 结果页统一话术，唯一真源；备注口径固定为 OE。 */
 export const RESULT_WECOM_TEXT =
-  "扫码加主理人企微，备注【OE】获取完整适配清单与测算表";
+  "扫码加主理人企微，备注【OE】咨询 9.9 / 99 / 999 三档套餐与完整适配明细";
 
 export function WecomResultCard({
   from,
@@ -37,7 +37,7 @@ export function WecomResultCard({
         className="h-[72px] w-[72px] shrink-0 rounded-lg border bg-white object-contain p-1"
       />
       <div className="min-w-0 flex-1">
-        <p className="text-sm font-bold leading-snug">完整适配清单与测算表</p>
+        <p className="text-sm font-bold leading-snug">完整适配明细与三档套餐</p>
         <p className="mt-1 text-xs leading-relaxed text-muted-foreground">
           {RESULT_WECOM_TEXT}
         </p>

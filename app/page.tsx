@@ -90,7 +90,7 @@ const PRODUCT_MATRIX = [
     no: "03",
     title: "数据库",
     pcDesc: "智库专属系统",
-    mobileTitle: "数据库·会员制(¥999/年)",
+    mobileTitle: "数据库·¥9.9起",
     cta: "了解系统详情",
     mobileCta: "了解",
     href: "/products#lib-data",
@@ -214,7 +214,7 @@ export default async function HomePage() {
                   {/* 价签浮在卡片上沿外侧，不参与 flex 流，三张卡内容才能统一垂直居中 */}
                   {m.featured && (
                     <span className="absolute -top-2.5 right-3 z-10 hidden rounded-full bg-brand-orange px-2 py-0.5 text-[10px] font-bold leading-tight text-white shadow-sm md:block">
-                      ¥999/年
+                      ¥9.9 起
                     </span>
                   )}
 

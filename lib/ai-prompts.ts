@@ -165,7 +165,7 @@ function selectionReply(message: string): string {
     `按「汽配出海竞争红黑榜」规则，这个需求归入「${row.name}」：竞争度 ${row.competition}/10、退货风险 ${row.returnRisk}/10、利润空间 ${row.profitSpace}/10，综合建议指数 ${score}/100。`,
     `主要扣分项：${row.penalty}。`,
     `结论：${verdict}。上架建议：${row.advice}；首批建议控制在 30 条以内，跑通适配率与真实退货率再补货。`,
-    "提醒：以上为经验规则打分，不是实时成交数据；完整价格带、竞争格局与供货商评级需开通金游智库专属查询账号（312 万 SKU、OE 号匹配）。",
+    "提醒：以上为经验规则打分，不是实时成交数据；完整价格带、竞争格局与供货商评级需开通 999 元/年数据智库年卡（全量 312 万 SKU、OE 号匹配、完整适配明细）。",
   ].join("\n\n");
 }
 

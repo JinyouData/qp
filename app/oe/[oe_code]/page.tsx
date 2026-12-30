@@ -275,9 +275,9 @@ export default async function OeCodePage({ params }: { params: { oe_code: string
                 <div className="border-t pt-4">
                   <WecomCtaButton
                     size="default"
-                    label="联系主理人查底价"
+                    label="联系主理人开通数据智库"
                     from={`oe:${entry.oeCode}`}
-                    subject={`${entry.oeCode} 底价与适配数据查询`}
+                    subject={`${entry.oeCode} 完整适配明细与套餐咨询`}
                     className="w-full"
                   />
                 </div>
@@ -314,16 +314,16 @@ export default async function OeCodePage({ params }: { params: { oe_code: string
 
           <div className="mt-8 flex flex-wrap items-center gap-4 rounded-lg border bg-card p-5">
             <div className="mr-auto">
-              <div className="font-semibold">想查这个 OE 号的真实底价与适配数据？</div>
+              <div className="font-semibold">想查这个 OE 号的完整适配明细与供货商评级？</div>
               <p className="mt-1 text-xs text-muted-foreground">
-                加主理人企微，按 OE 号查 312 万 SKU 底层库与供货商评级。
+                加主理人企微，按 9.9 / 99 / 999 三档开通数据智库；年卡可查 312 万 SKU 全量底层库。
               </p>
             </div>
             <WecomCtaButton
               size="default"
-              label="联系主理人查底价"
+              label="联系主理人开通数据智库"
               from={`oe:${entry.oeCode}:bottom`}
-              subject={`${entry.oeCode} 底价与适配数据查询`}
+              subject={`${entry.oeCode} 完整适配明细与套餐咨询`}
             />
           </div>
 

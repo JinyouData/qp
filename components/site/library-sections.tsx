@@ -2,13 +2,12 @@
 
 import Link from "next/link";
 import { useEffect, useState } from "react";
-import { ArrowRight, BadgeCheck, Boxes, Check, ChevronDown, Database, ScanSearch, Sparkles, Store } from "lucide-react";
+import { ArrowRight, BadgeCheck, Boxes, ChevronDown, Database, ScanSearch, Sparkles, Store } from "lucide-react";
 
 import { LIBRARIES, LIBRARY_ORDER, type Library, type Product } from "@/lib/types";
 import { AI_TOOLS, type ToolType } from "@/lib/ai-tools";
 import { ProductIcon } from "./icon";
-import { ProductCta } from "./product-cta";
-import { WecomCtaButton } from "./wecom-dialog";
+import { PlanCards } from "./plan-cards";
 
 /** 板块主题色：数据库用品牌绿实心，其余两库用轻底 */
 const THEME: Record<Library, { chip: string; ring: string; icon: string; accent: string }> = {
@@ -323,7 +322,7 @@ export function LibrarySections({ products }: { products: Product[] }) {
                   核心板块
                 </span>
                 <span className="ml-auto rounded-full bg-white px-3 py-1 text-xs font-bold text-brand-green">
-                  ¥999 / 年
+                  ¥9.9 起 · ¥999 / 年
                 </span>
               </div>
 
@@ -342,47 +341,8 @@ export function LibrarySections({ products }: { products: Product[] }) {
               </div>
 
               <div className="relative mt-5 rounded-2xl bg-white p-5 sm:p-6">
-                <div className="flex flex-wrap items-start justify-between gap-4">
-                  <div className="min-w-0">
-                    <h3 className="text-lg font-bold text-foreground">
-                      {items[0]?.name ?? "金游智库·专属查询账号"}
-                    </h3>
-                    <p className="mt-1 text-sm leading-relaxed text-muted-foreground">
-                      {items[0]?.deliverable ??
-                        "金游智库 Client 只读账号（一人一号）+ 312 万 SKU 检索 + OE 号匹配 + 万家供货商评级"}
-                    </p>
-                  </div>
-                  <div className="text-right">
-                    <p className="text-2xl font-bold text-brand-red">¥999</p>
-                    <p className="text-xs text-muted-foreground">每年 · 一人一号</p>
-                  </div>
-                </div>
-
-                <ul className="mt-4 grid gap-2 sm:grid-cols-2">
-                  {[
-                    "312 万 SKU 无限次查询，不按条计费",
-                    "OE 号反查适配与替代件，出结论有据可依",
-                    "万家供货商评级，选货先看分数",
-                    "网页端登录，开通当天可查",
-                  ].map((t) => (
-                    <li key={t} className="flex items-start gap-2 text-xs text-foreground/85">
-                      <Check className="mt-0.5 h-3.5 w-3.5 shrink-0 text-brand-green" />
-                      {t}
-                    </li>
-                  ))}
-                </ul>
-
-                <div className="mt-5 flex flex-wrap items-center gap-3">
-                  {items[0] ? (
-                    <ProductCta product={items[0]} variant="orange" />
-                  ) : (
-                    <WecomCtaButton
-                      variant="orange"
-                      label="开通金游智库账号"
-                      from="products-data"
-                      subject="数据库"
-                    />
-                  )}
+                <div className="mb-4 flex flex-wrap items-baseline justify-between gap-2">
+                  <h3 className="text-lg font-bold text-foreground">新售三档套餐</h3>
                   <Link
                     href="/products/data-subscription"
                     className="inline-flex items-center gap-1 text-xs font-semibold text-brand-green underline-offset-4 hover:underline"
@@ -390,6 +350,7 @@ export function LibrarySections({ products }: { products: Product[] }) {
                     先看能查到什么 <ArrowRight className="h-3.5 w-3.5" />
                   </Link>
                 </div>
+                <PlanCards from="products-data" />
               </div>
             </div>
           </section>

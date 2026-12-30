@@ -11,11 +11,12 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { ProductCta } from "@/components/site/product-cta";
+import { PlanCards } from "@/components/site/plan-cards";
 import { getProducts } from "@/lib/data";
 
 export const metadata: Metadata = buildMetadata({
   title: "报告与数据产品",
-  description: "行业报告（品类数据、价格带、竞争格局、趋势预判，全部免费，加微即得）与数据库会员（金游智库·专属查询账号，Client 只读，312 万 SKU 无限次查询，¥999 / 年）。",
+  description: "行业报告（品类数据、价格带、竞争格局、趋势预判，全部免费，加微即得）与数据智库新售三档：9.9 元破冰体验包 / 99 元月度探索版 / 999 元数据智库年卡，312 万 SKU 汽配跨境数据智库。",
   path: "/reports",
   keywords: [KEYWORDS.data, KEYWORDS.nev, KEYWORDS.compliance, KEYWORDS.oe],
 });
@@ -58,7 +59,6 @@ export default async function ReportsPage() {
   const reportItems = products.filter((p) => p.category === "reports");
   const full = reportItems.find((p) => p.slug === "full-reports");
   const brief = reportItems.find((p) => p.slug === "report-briefs");
-  const sub = reportItems.find((p) => p.slug === "data-subscription");
 
   return (
     <>
@@ -73,7 +73,7 @@ export default async function ReportsPage() {
       <PageHero
         tag="REPORTS & DATA"
         title="决策要有依据，别再用拍脑袋交学费"
-        desc="报告给结论与动作，金游数据智库账号给持续查数的能力。摘要免费看，账号开通即查 312 万条底层数据。"
+        desc="报告给结论与动作，金游数据智库账号给持续查数的能力。摘要免费看，新售三档从 9.9 元体验到 999 元全量年卡。"
       >
         <div className="flex flex-wrap gap-3">
           <Button asChild variant="destructive">
@@ -136,15 +136,9 @@ export default async function ReportsPage() {
               </Card>
             ))}
           </div>
-          {sub && (
-            <div className="mx-auto mt-6 flex max-w-2xl flex-col items-center gap-3 rounded-xl border bg-card p-5 sm:flex-row sm:justify-between">
-              <div>
-                <p className="font-semibold">金游智库·专属查询账号 · ¥999 / 年</p>
-                <p className="text-xs text-muted-foreground">312 万条底层数据无限次查询，只给工具，不讲废话。</p>
-              </div>
-              <ProductCta product={sub} />
-            </div>
-          )}
+          <div className="mx-auto mt-6 max-w-5xl">
+            <PlanCards from="reports" />
+          </div>
         </div>
       </section>
 

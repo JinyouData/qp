@@ -112,6 +112,9 @@ export default function WelcomePage() {
           </div>
         </div>
 
+        <p className="mt-6 text-xs font-semibold text-brand-green">
+          新售三档：9.9 元破冰体验包 · 99 元/月月度探索版 · 999 元/年数据智库年卡
+        </p>
         <p className="mt-8 text-[11px] leading-relaxed text-muted-foreground">
           官网不处理支付、不收集表单信息；资料与诊断均由主理人在企业微信一对一交付。
         </p>

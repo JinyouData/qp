@@ -11,6 +11,7 @@ import { Card, CardContent, CardHeader } from "@/components/ui/card";
 import { ProductIcon } from "@/components/site/icon";
 import { ProductCta } from "@/components/site/product-cta";
 import { ProductCard, LIBRARY_BADGE } from "@/components/site/product-card";
+import { PlanCards } from "@/components/site/plan-cards";
 import { WecomNote } from "@/components/site/wecom-note";
 import { Faq } from "@/components/site/faq";
 import { JsonLd, productSchema, breadcrumbSchema } from "@/components/site/json-ld";
@@ -183,6 +184,19 @@ export default function ProductDetailPage({ params }: { params: { slug: string }
           </aside>
         </div>
       </section>
+
+      {/* ========== 数据智库三档套餐（仅数据库账号页展示） ========== */}
+      {product.slug === "data-subscription" && (
+        <section className="section-pad border-y border-brand-green/10 bg-brand-green-soft/35">
+          <div className="container-site max-w-5xl">
+            <h2 className="text-xl font-bold sm:text-2xl">新售三档套餐</h2>
+            <p className="mt-2 text-sm leading-relaxed text-muted-foreground">
+              从 9.9 元试手到 999 元全量年卡，按业务节奏选择；三档权益边界与升级规则如下。
+            </p>
+            <PlanCards from="product-data-subscription" className="mt-6" />
+          </div>
+        </section>
+      )}
 
       {/* ========== 正文五段 ========== */}
       <section className="section-pad bg-brand-cream">

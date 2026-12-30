@@ -16,7 +16,7 @@ export const runtime = "edge";
 export const metadata: Metadata = buildMetadata({
   title: "服务目录",
   description:
-    "智库服务：知识库（6 项全部免费，加微即得）→ 工具库（4 个在线 AI 助手：利润测算、选品与竞品诊断、OE 码匹配避坑、库存清仓顾问，每天免费对话 3 次）→ 数据库（¥999 / 年，金游智库专属查询账号，看透真实利润）。",
+    "智库服务：知识库（6 项全部免费，加微即得）→ 工具库（4 个在线 AI 助手：利润测算、选品与竞品诊断、OE 码匹配避坑、库存清仓顾问，每天免费对话 3 次）→ 数据库（新售三档：9.9 元破冰体验包 / 99 元月度探索版 / 999 元数据智库年卡，312 万 SKU 汽配跨境数据智库，看透真实利润）。",
   path: "/products",
   keywords: [
     KEYWORDS.data,

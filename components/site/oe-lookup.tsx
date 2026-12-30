@@ -13,7 +13,7 @@ import { WecomResultCard } from "@/components/site/wecom-result-card";
 
    展示口径（残缺但有用）：
    - 建议售价 / 预估毛利 / 适配车型「共 N 款」
-   - 车型清单：马赛克遮挡，悬浮提示「完整适配清单请登录中控台查看」
+   - 车型清单：马赛克遮挡，明示「完整适配明细仅 999 元/年数据智库年卡提供」
    - 绝不渲染供应商 / 来源价字段（接口本身也不返回）
    转化收口：结果下方「前往金游智库解锁完整查询权限」→ 企微名片
 
@@ -373,7 +373,7 @@ export function OeLookup() {
             </div>
             <div
               className="group/mosaic relative mt-2 h-9 select-none overflow-hidden rounded-md bg-muted/60"
-              title="完整适配清单请登录中控台查看"
+              title="完整适配明细仅 999 元/年数据智库年卡提供"
             >
               {/* 马赛克条纹：纯装饰，不含任何真实车型信息 */}
               <div className="flex flex-col justify-center gap-1.5 px-2.5" aria-hidden>
@@ -382,7 +382,7 @@ export function OeLookup() {
               </div>
               <div className="absolute inset-0 flex items-center justify-center bg-white/45 opacity-100 transition-opacity">
                 <span className="flex items-center gap-1 text-[11px] font-medium text-foreground/80">
-                  <LockKeyhole className="h-3 w-3" /> 完整适配清单请登录中控台查看
+                  <LockKeyhole className="h-3 w-3" /> 完整适配明细仅 999 元/年数据智库年卡提供
                 </span>
               </div>
             </div>
@@ -396,7 +396,7 @@ export function OeLookup() {
           {/* 转化收口：结果页企微引导 → 全站统一主理人名片 */}
           <WecomResultCard
             from="home-oe-lookup-result"
-            subject={`${data.oeCode} 试查结果 · 完整适配清单`}
+            subject={`${data.oeCode} 试查结果 · 三档套餐与完整适配明细`}
           />
         </div>
       )}

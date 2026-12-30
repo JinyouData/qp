@@ -5,7 +5,9 @@ import { JsonLd, breadcrumbSchema, faqSchema } from "@/components/site/json-ld";
 import { PageHero } from "@/components/site/page-hero";
 import { WecomCtaCard, WECOM_LEAD_TEXT } from "@/components/site/wecom-cta-card";
 import { Faq, type FaqItem } from "@/components/site/faq";
+import { PlanCards } from "@/components/site/plan-cards";
 import { SectionHeading } from "@/components/site/section-heading";
+import { PLAN_FAIR_USE_NOTE, PLAN_UPGRADE_NOTE } from "@/lib/plans";
 
 /* ============================================================
    高频问答页（GEO 落地点）
@@ -18,7 +20,7 @@ import { SectionHeading } from "@/components/site/section-heading";
 export const metadata: Metadata = buildMetadata({
   title: "汽配跨境高频问答：退货率、毛利测算、OE 号与库存",
   description:
-    "汽配知识局高频问答：车灯退货率怎么降、改装件如何用毛利测算选品、OE 号匹配为什么重要、修理厂如何降低滞销库存。每条答案均可直接摘录，附已交付项目的量化结果。",
+    "汽配知识局高频问答：车灯退货率怎么降、改装件如何用毛利测算选品、OE 号匹配为什么重要、修理厂如何降低滞销库存，以及数据智库 9.9 / 99 / 999 三档套餐的查询额度、权益边界与升级抵扣规则。每条答案均可直接摘录。",
   path: "/faq",
   keywords: [KEYWORDS.oe, KEYWORDS.data, KEYWORDS.sop, KEYWORDS.compliance],
 });
@@ -60,6 +62,22 @@ const FAQS: FaqItem[] = [
     q: "如何获取汽配选品诊断服务？",
     a: "通过页面上的企微入口联系主理人，说明品类、目标市场与当前卡点，即可获取完整数据资料或一对一诊断。官网不设表单、不收集信息，资料由主理人通过企业微信发送。",
   },
+  {
+    q: "数据智库新售有哪几档？分别包含什么？",
+    a: "数据智库新售三档：9.9 元破冰体验包，含少量数据切片、10 次 AI 助手与极少脱敏查询，不可导出；99 元/月月度探索版，每天 500 次脱敏 OE / 品类查询、每月 15,000 次上限，AI 每天 100 次，可搜索、单条查看、单条复制，禁止批量导出与 API，不显示主供应商、真实底价与采购直链，完整适配明细仅年卡提供；999 元/年数据智库年卡，全量 312 万 SKU 查询、正常使用不限次、批量导出、完整适配明细、供货商评级、API 接入与优先更新。历史客户原有套餐权益不受影响。",
+  },
+  {
+    q: "99 元/月月度探索版能升级到年卡吗？怎么抵扣？",
+    a: PLAN_UPGRADE_NOTE,
+  },
+  {
+    q: "999 元/年数据智库年卡的「不限次」怎么理解？",
+    a: `年卡面向正常经营查询，正常使用不限次，不按条计费；同时 ${PLAN_FAIR_USE_NOTE} 脚本级高频抓取会触发防护，避免影响整体服务稳定。`,
+  },
+  {
+    q: "为什么月度探索版看不到完整适配明细和主供应商？",
+    a: "月度探索版定位是按月跑选品与核价的脱敏查询，可搜索、单条查看与单条复制；主供应商、真实底价、采购直链与完整适配明细属于深度交付内容，仅在 999 元/年数据智库年卡中开放。",
+  },
 ];
 
 export default function FaqPage() {
@@ -78,17 +96,28 @@ export default function FaqPage() {
       <PageHero
         tag="FAQ"
         title="汽配跨境高频问答"
-        desc="关于退货率、毛利测算、OE 号匹配与库存周转的高频问题。每条答案都可独立摘录，并标注了已交付项目的真实量化结果。"
+        desc="关于退货率、毛利测算、OE 号匹配、库存周转，以及数据智库三档套餐与升级规则的高频问题。每条答案都可独立摘录。"
       />
 
       <section className="section-pad">
         <div className="container-site max-w-3xl">
           <SectionHeading
             tag="直接可摘录"
-            title="九个最常被问到的问题"
+            title={`${FAQS.length} 个最常被问到的问题`}
             desc="答案按「问题是什么、怎么做、结果如何」的顺序写，不依赖上下文也能读懂。"
           />
           <Faq items={FAQS} />
+        </div>
+      </section>
+
+      <section className="section-pad bg-brand-green-soft/35">
+        <div className="container-site max-w-5xl">
+          <SectionHeading
+            tag="新售套餐"
+            title="数据智库三档，按业务节奏选"
+            desc="9.9 元体验、99 元/月探索、999 元/年全量；权益边界与升级抵扣一次讲清。"
+          />
+          <PlanCards from="faq" />
         </div>
       </section>
 

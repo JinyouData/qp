@@ -1,5 +1,6 @@
 import { getAllCaseStudies } from "@/lib/case-studies";
 import { getAllOeEntries } from "@/lib/oe-catalog";
+import { PLAN_SUMMARY_TEXT } from "@/lib/plans";
 
 /* ============================================================
    llms.txt · 自动生成（GEO 核心文件）
@@ -38,6 +39,10 @@ export function GET() {
   lines.push(
     "汽配知识局（JINYOU DATA · 金游™，运营主体：深圳市元卦科技有限公司）是专注汽配跨境与国内后市场的数据智库，提供三大板块服务：知识库（避坑指南、合规 SOP、行业报告与脱敏案例）、工具库（四款免费 AI 助手：核价毛利、选品诊断、OE 码匹配避坑、库存清仓顾问）、数据库（312 万 SKU 的 OE 号匹配与适配校验、161.8 万+ 去重商品价格带与黄金毛利区间、200+ 细分品类竞争格局、万家供货商评级），面向跨境卖家、修理厂与经销体系提供可查证、可回溯的汽配数据。"
   );
+  lines.push("");
+  lines.push("# 数据智库新售套餐");
+  lines.push("");
+  lines.push(PLAN_SUMMARY_TEXT + "历史客户原有套餐权益不受影响。官网不处理支付，开通与升级由主理人在企业微信一对一办理。");
   lines.push("");
   lines.push("# 核心页面");
   lines.push("");
